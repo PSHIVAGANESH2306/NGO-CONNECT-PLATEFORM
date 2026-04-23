@@ -1,0 +1,320 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NGO Connect Pro</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster/dist/MarkerCluster.css"/>
+<script src="https://unpkg.com/leaflet.markercluster/dist/leaflet.markercluster.js"></script>
+
+<style>
+.section{display:none;}
+.active{display:block;}
+</style>
+</head>
+
+<body class="flex bg-gray-50">
+
+<!-- SIDEBAR -->
+<!-- SIDEBAR -->
+<div class="w-64 bg-green-800 text-white min-h-screen p-5">
+<h1 class="text-2xl font-bold mb-6">NGO Connect</h1>
+
+<ul class="space-y-3 cursor-pointer">
+
+<li onclick="showSection('dashboard')">🏠 NGOs</li>
+<li onclick="showSection('events')">🎉 Events</li>
+<li onclick="showSection('tracking')">📍 Tracking</li>
+<li onclick="showSection('profile')">👤 Profile</li>
+<li onclick="showSection('settings')">⚙️ Settings</li>
+<li onclick="logout()">🚪 Logout</li>
+
+</ul>
+</div>
+
+<!-- TRACKING -->
+<div id="tracking" class="section">
+<h2 class="text-xl font-bold">Live Tracking</h2>
+<div id="trackingMap" class="w-full h-[400px] mt-3"></div>
+</div>
+
+<!-- SETTINGS -->
+<div id="settings" class="section">
+<h2 class="text-xl font-bold">Settings</h2>
+
+<label class="block mt-3">Dark Mode</label>
+<input type="checkbox" onchange="toggleDarkMode(this.checked)">
+
+<label class="block mt-3">Notifications</label>
+<input type="checkbox" checked>
+</div>
+
+<!-- MAIN -->
+<div class="flex-1 p-6">
+
+<!-- DASHBOARD -->
+<div id="dashboard" class="section active">
+
+<h2 class="text-3xl font-bold mb-2">Nearby NGOs</h2>
+
+<div class="flex gap-3 mb-4">
+<select onchange="filterNGO(this.value)" class="border p-2 rounded">
+<option value="all">All</option>
+<option value="education">Education</option>
+<option value="health">Health</option>
+<option value="environment">Environment</option>
+</select>
+
+<button onclick="focusMyLocation()" class="bg-blue-500 text-white px-3 py-1 rounded">My Location</button>
+<button onclick="resetMap()" class="bg-gray-400 text-white px-3 py-1 rounded">Reset</button>
+</div>
+
+<div class="flex gap-4">
+<div id="map" class="w-2/3 h-[450px]"></div>
+
+<div id="ngoPanel" class="w-1/3 bg-white p-5 shadow rounded">
+<h3 class="font-bold text-lg mb-2">NGO Details</h3>
+<p>Select NGO to view</p>
+</div>
+</div>
+
+</div>
+
+<!-- EVENTS -->
+<div id="events" class="section">
+<h2 class="text-xl font-bold">Events</h2>
+<div class="bg-white p-3 mt-2">Food Drive</div>
+<div class="bg-white p-3 mt-2">Blood Camp</div>
+</div>
+
+<!-- PROFILE -->
+<div id="profile" class="section">
+<h2 class="text-xl font-bold">Profile</h2>
+<p class="mt-2">User: Demo User</p>
+</div>
+
+</div>
+
+<script>
+
+let map, markers, userMarker;
+let userLat, userLon;
+let currentFilter = "all";
+
+// NAVIGATION FIX
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+// MAP INIT
+function initMap(lat, lon){
+  map = L.map('map').setView([lat, lon], 13);
+
+  L.tileLayer(
+    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+  ).addTo(map);
+
+  markers = L.markerClusterGroup();
+  map.addLayer(markers);
+
+  userMarker = L.marker([lat, lon]).addTo(map);
+}
+
+// FILTER
+function filterNGO(type){
+  currentFilter = type;
+  fetchNGOs(userLat, userLon);
+}
+
+// DISTANCE
+function getDistance(lat1, lon1, lat2, lon2){
+  const R = 6371;
+  const dLat = (lat2-lat1)*Math.PI/180;
+  const dLon = (lon2-lon1)*Math.PI/180;
+
+  const a =
+    Math.sin(dLat/2)**2 +
+    Math.cos(lat1*Math.PI/180) *
+    Math.cos(lat2*Math.PI/180) *
+    Math.sin(dLon/2)**2;
+
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+// FETCH NGOs
+async function fetchNGOs(lat, lon){
+
+  markers.clearLayers();
+  document.getElementById("ngoPanel").innerHTML = "Loading NGOs...";
+
+  try {
+
+    const query = `
+    [out:json];
+    (
+      node["amenity"="social_facility"](around:5000,${lat},${lon});
+      node["amenity"="hospital"](around:5000,${lat},${lon});
+      node["amenity"="school"](around:5000,${lat},${lon});
+    );
+    out;
+    `;
+
+    const res = await fetch("https://overpass-api.de/api/interpreter", {
+      method: "POST",
+      body: query
+    });
+
+    const data = await res.json();
+
+    if(!data.elements || data.elements.length === 0){
+      throw "no data";
+    }
+
+    renderNGOs(data.elements);
+
+  } catch(e){
+
+    // FALLBACK DATA (IMPORTANT)
+    renderNGOs([
+      {name:"Helping Hands NGO", lat:lat+0.01, lon:lon+0.01},
+      {name:"Health Care Trust", lat:lat-0.01, lon:lon-0.01},
+      {name:"Green Earth NGO", lat:lat+0.02, lon:lon}
+    ], true);
+  }
+}
+
+// RENDER NGOs
+function renderNGOs(list, fallback=false){
+
+  document.getElementById("ngoPanel").innerHTML = "Select NGO";
+
+  list.forEach(n=>{
+
+    const name = fallback ? n.name : (n.tags?.name || "NGO");
+
+    let type = "education";
+    const txt = name.toLowerCase();
+
+    if(txt.includes("health") || txt.includes("hospital")) type="health";
+    else if(txt.includes("green")) type="environment";
+
+    if(currentFilter !== "all" && currentFilter !== type) return;
+
+    const lat = fallback ? n.lat : n.lat;
+    const lon = fallback ? n.lon : n.lon;
+
+    const distance = getDistance(userLat, userLon, lat, lon).toFixed(2);
+
+    const marker = L.marker([lat, lon]);
+
+    marker.on("click", ()=>{
+      showNGO(name, type, distance);
+    });
+
+    markers.addLayer(marker);
+  });
+}
+// LOGOUT
+function logout(){
+  alert("Logged out!");
+  location.reload();
+}
+
+// DARK MODE
+function toggleDarkMode(enabled){
+  document.body.classList.toggle("bg-black", enabled);
+  document.body.classList.toggle("text-white", enabled);
+}
+
+// TRACKING MAP
+let trackingMap;
+
+function initTracking(){
+  trackingMap = L.map('trackingMap').setView([userLat, userLon], 14);
+
+  L.tileLayer(
+    'https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png'
+  ).addTo(trackingMap);
+
+  setInterval(()=>{
+    navigator.geolocation.getCurrentPosition(pos=>{
+      const lat = pos.coords.latitude;
+      const lon = pos.coords.longitude;
+
+      trackingMap.setView([lat, lon]);
+      L.marker([lat, lon]).addTo(trackingMap);
+    });
+  }, 5000);
+}
+
+// MODIFY NAVIGATION
+function showSection(id){
+  document.querySelectorAll('.section').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+
+  if(id === "tracking" && !trackingMap){
+    initTracking();
+  }
+}
+
+// NGO PANEL
+function showNGO(name, type, distance){
+  document.getElementById("ngoPanel").innerHTML = `
+    <h3 class="text-xl font-bold">${name}</h3>
+    <p>${type} | ${distance} km away</p>
+
+    <button class="bg-blue-600 text-white w-full mt-2 p-2">Donate</button>
+    <button class="bg-green-600 text-white w-full mt-2 p-2">Volunteer</button>
+  `;
+}
+
+// LOCATION
+function getLocation(){
+  navigator.geolocation.getCurrentPosition(pos=>{
+    userLat = pos.coords.latitude;
+    userLon = pos.coords.longitude;
+
+    if(!map) initMap(userLat,userLon);
+
+    userMarker.setLatLng([userLat,userLon]);
+
+    fetchNGOs(userLat,userLon);
+  });
+}
+
+// CONTROLS
+function focusMyLocation(){
+  map.setView([userLat,userLon],15);
+}
+
+function resetMap(){
+  map.setView([userLat,userLon],13);
+}
+// FETCH EVENTS FROM BACKEND
+async function loadEvents(){
+  const res = await fetch("http://localhost:5000/api/events");
+  const data = await res.json();
+
+  const div = document.getElementById("events");
+  div.innerHTML = "<h2>Events</h2>";
+
+  data.forEach(e=>{
+    div.innerHTML += `<div class="bg-white p-3 mt-2">${e.title}</div>`;
+  });
+}
+
+// START
+getLocation();
+
+</script>
+
+</body>
+</html>

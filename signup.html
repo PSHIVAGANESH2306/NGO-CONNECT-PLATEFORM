@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>NGO Connect - Sign Up</title>
+
+<style>
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+font-family:Segoe UI;
+}
+
+body{
+
+height:100vh;
+
+background:
+linear-gradient(rgba(255,255,255,0.85), rgba(255,255,255,0.85)),
+url("https://images.unsplash.com/photo-1469571486292-0ba58a3f068b");
+
+background-size:cover;
+background-position:center;
+
+display:flex;
+justify-content:center;
+align-items:center;
+
+}
+
+.container{
+
+background:white;
+padding:35px;
+width:480px;
+border-radius:12px;
+box-shadow:0 10px 30px rgba(0,0,0,0.2);
+
+}
+
+h2{
+
+text-align:center;
+margin-bottom:20px;
+color:#2e7d32;
+
+}
+
+.row{
+
+display:flex;
+gap:10px;
+
+}
+
+input,select{
+
+width:100%;
+padding:10px;
+margin:8px 0;
+
+border:1px solid #ccc;
+border-radius:6px;
+
+}
+
+input:focus,select:focus{
+
+outline:none;
+border-color:#2e7d32;
+
+}
+
+button{
+
+width:100%;
+padding:12px;
+margin-top:10px;
+
+background:#2e7d32;
+color:white;
+
+border:none;
+border-radius:6px;
+
+font-size:15px;
+cursor:pointer;
+
+}
+
+button:hover{
+
+background:#1b5e20;
+
+}
+
+.locationBtn{
+
+background:#1976d2;
+
+}
+
+.locationBtn:hover{
+
+background:#0d47a1;
+
+}
+
+.rules{
+
+font-size:12px;
+color:#555;
+
+}
+
+</style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>Create Account</h2>
+
+<form id="signupForm">
+
+<input type="text" id="name" placeholder="Full Name" required>
+
+<div class="row">
+
+<input type="text" id="username" placeholder="Username" required>
+
+<input type="password" id="password" placeholder="Password" required>
+
+</div>
+
+<div class="rules">
+Password must contain 6 characters, one capital letter, one number and one symbol
+</div>
+
+<input type="email" id="email" placeholder="Email Address" required>
+
+<input type="text" id="phone" placeholder="Phone Number" required>
+
+<button type="button" class="locationBtn" onclick="getLocation()">
+Auto Detect Location
+</button>
+
+<div class="row">
+
+<select id="state">
+<option value="">Select State</option>
+</select>
+
+<select id="city">
+<option value="">Select City</option>
+</select>
+
+</div>
+
+<input type="text" id="village" placeholder="Village">
+
+<button type="submit">Sign Up</button>
+
+</form>
+
+</div>
+
+
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import { getAuth, createUserWithEmailAndPassword }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import { getFirestore, doc, setDoc, collection, query, where, getDocs }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+const firebaseConfig = {
+
+apiKey: "AIzaSyDujiO_w5yPvfgo24hNH1gBalKOMeuVm7k",
+authDomain: "ngo-connect-b1554.firebaseapp.com",
+projectId: "ngo-connect-b1554",
+storageBucket: "ngo-connect-b1554.appspot.com",
+messagingSenderId: "950294442043",
+appId: "1:950294442043:web:2bc31eebe0087b568bac1e"
+
+};
+
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+
+const stateSelect = document.getElementById("state");
+const citySelect = document.getElementById("city");
+
+
+
+fetch("https://countriesnow.space/api/v0.1/countries/states",{
+
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({country:"India"})
+
+})
+.then(res=>res.json())
+.then(data=>{
+
+data.data.states.forEach(state=>{
+
+stateSelect.innerHTML += `<option value="${state.name}">${state.name}</option>`;
+
+});
+
+});
+
+
+
+stateSelect.addEventListener("change",function(){
+
+citySelect.innerHTML='<option>Select City</option>';
+
+fetch("https://countriesnow.space/api/v0.1/countries/state/cities",{
+
+method:"POST",
+headers:{ "Content-Type":"application/json"},
+body:JSON.stringify({
+country:"India",
+state:this.value
+})
+
+})
+.then(res=>res.json())
+.then(data=>{
+
+data.data.forEach(city=>{
+
+citySelect.innerHTML += `<option value="${city}">${city}</option>`;
+
+});
+
+});
+
+});
+
+
+
+function validatePassword(password){
+
+return /^(?=.*[A-Z])(?=.*[0-9])(?=.*[\W_]).{6,}$/.test(password);
+
+}
+
+
+
+window.getLocation=function(){
+
+navigator.geolocation.getCurrentPosition(async(position)=>{
+
+const lat=position.coords.latitude;
+const lon=position.coords.longitude;
+
+const res=await fetch(
+`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lon}`
+);
+
+const data=await res.json();
+
+const state=data.address.state;
+const city=data.address.city || data.address.town || data.address.village;
+
+document.getElementById("state").value=state;
+
+stateSelect.dispatchEvent(new Event("change"));
+
+setTimeout(()=>{
+document.getElementById("city").value=city;
+},1500);
+
+document.getElementById("village").value=data.address.village || "";
+
+});
+
+};
+
+
+
+document.getElementById("signupForm").addEventListener("submit",async(e)=>{
+
+e.preventDefault();
+
+const name=document.getElementById("name").value;
+const username=document.getElementById("username").value;
+const email=document.getElementById("email").value;
+const phone=document.getElementById("phone").value;
+const password=document.getElementById("password").value;
+
+const state=document.getElementById("state").value;
+const city=document.getElementById("city").value;
+const village=document.getElementById("village").value;
+
+
+
+if(!validatePassword(password)){
+
+alert("Password must contain capital letter, number and symbol.");
+return;
+
+}
+
+
+
+const phoneQuery=query(collection(db,"users"),where("phone","==",phone));
+const phoneSnap=await getDocs(phoneQuery);
+
+if(!phoneSnap.empty){
+
+alert("Phone number already registered");
+return;
+
+}
+
+
+
+try{
+
+const userCredential=await createUserWithEmailAndPassword(auth,email,password);
+
+const user=userCredential.user;
+
+await setDoc(doc(db,"users",user.uid),{
+
+name,
+username,
+email,
+phone,
+state,
+city,
+village
+
+});
+
+alert("Account created successfully");
+
+window.location.href="dashboard.html";
+
+}
+
+catch(error){
+
+if(error.code==="auth/email-already-in-use"){
+
+alert("This email is already registered. Please login instead.");
+
+}
+
+else if(error.code==="auth/invalid-email"){
+
+alert("Please enter a valid email address.");
+
+}
+
+else if(error.code==="auth/weak-password"){
+
+alert("Password must be stronger.");
+
+}
+
+else{
+
+alert(error.message);
+
+}
+
+}
+
+});
+
+</script>
+
+</body>
+</html>

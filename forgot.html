@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Reset Password - NGO Connect</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+
+body{
+background:
+linear-gradient(rgba(0,0,0,0.55),rgba(0,0,0,0.55)),
+url("https://images.unsplash.com/photo-1521791136064-7986c2920216");
+background-size:cover;
+background-position:center;
+font-family:Arial;
+}
+
+</style>
+
+</head>
+
+<body class="flex justify-center items-center min-h-screen">
+
+<div class="bg-white/90 backdrop-blur-lg p-8 rounded-2xl shadow-2xl w-96">
+
+<h2 class="text-3xl font-bold text-center mb-6 text-green-700">
+Reset Password
+</h2>
+
+<p class="text-center text-gray-600 mb-5">
+Enter registered Email or Phone Number
+</p>
+
+
+<!-- STEP 1 -->
+<form id="resetForm">
+
+<input
+type="text"
+id="identifier"
+placeholder="Email or Phone Number"
+class="w-full border p-3 rounded mb-4 focus:ring-2 focus:ring-green-400"
+required
+>
+
+<div id="recaptcha-container"></div>
+
+<button
+type="submit"
+class="w-full bg-green-600 text-white p-3 rounded-lg hover:bg-green-700"
+>
+Send OTP / Reset Link
+</button>
+
+</form>
+
+
+<!-- STEP 2 OTP -->
+<div id="otpSection" class="hidden mt-6">
+
+<p class="text-center text-gray-600 mb-3">
+Enter OTP sent to your phone
+</p>
+
+<input
+type="text"
+id="otp"
+placeholder="Enter OTP"
+class="w-full border p-3 rounded mb-4 text-center tracking-widest"
+>
+
+<button
+id="verifyOtpBtn"
+class="w-full bg-blue-600 text-white p-3 rounded-lg hover:bg-blue-700"
+>
+Verify OTP
+</button>
+
+</div>
+
+
+<p class="text-center mt-6 text-sm">
+<a href="login.html" class="text-blue-500 hover:underline">
+Back to Login
+</a>
+</p>
+
+</div>
+
+
+<script type="module">
+
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+
+import {
+getAuth,
+sendPasswordResetEmail,
+RecaptchaVerifier,
+signInWithPhoneNumber
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+import {
+getFirestore,
+collection,
+query,
+where,
+getDocs
+}
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+
+const firebaseConfig={
+apiKey:"AIzaSyDujiO_w5yPvfgo24hNH1gBalKOMeuVm7k",
+authDomain:"ngo-connect-b1554.firebaseapp.com",
+projectId:"ngo-connect-b1554",
+storageBucket:"ngo-connect-b1554.appspot.com",
+messagingSenderId:"950294442043",
+appId:"1:950294442043:web:2bc31eebe0087b568bac1e"
+};
+
+const app=initializeApp(firebaseConfig);
+
+const auth=getAuth(app);
+
+const db=getFirestore(app);
+
+
+/* RECAPTCHA */
+
+window.recaptchaVerifier =
+new RecaptchaVerifier(auth,"recaptcha-container",{
+size:"normal"
+});
+
+let confirmationResultGlobal=null;
+
+
+
+/* SUBMIT FORM */
+
+document.getElementById("resetForm")
+.addEventListener("submit",async(e)=>{
+
+e.preventDefault();
+
+const identifier=
+document.getElementById("identifier").value.trim();
+
+const usersRef=collection(db,"users");
+
+let q;
+
+if(identifier.includes("@")){
+q=query(usersRef,where("email","==",identifier));
+}else{
+q=query(usersRef,where("phone","==",identifier));
+}
+
+const snapshot=await getDocs(q);
+
+if(snapshot.empty){
+
+alert("This user is not registered");
+
+return;
+
+}
+
+
+
+/* EMAIL RESET */
+
+if(identifier.includes("@")){
+
+try{
+
+await sendPasswordResetEmail(auth,identifier);
+
+alert("Password reset link sent to your email");
+
+window.location.href="login.html";
+
+}
+catch(error){
+
+alert(error.message);
+
+}
+
+}
+
+
+
+/* PHONE OTP */
+
+else{
+
+try{
+
+const phone="+91"+identifier;
+
+const appVerifier=window.recaptchaVerifier;
+
+confirmationResultGlobal =
+await signInWithPhoneNumber(auth,phone,appVerifier);
+
+alert("OTP sent successfully");
+
+document
+.getElementById("otpSection")
+.classList.remove("hidden");
+
+}
+catch(error){
+
+alert("OTP Error: "+error.message);
+
+}
+
+}
+
+});
+
+
+
+/* VERIFY OTP */
+
+document
+.getElementById("verifyOtpBtn")
+.addEventListener("click",async()=>{
+
+const otp=document.getElementById("otp").value;
+
+try{
+
+await confirmationResultGlobal.confirm(otp);
+
+alert("Phone verified successfully");
+
+window.location.href="login.html";
+
+}
+catch(error){
+
+alert("Invalid OTP");
+
+}
+
+});
+
+
+</script>
+
+</body>
+</html>

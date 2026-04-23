@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Login - NGO Connect</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+
+<style>
+body{
+background:
+linear-gradient(rgba(255,255,255,0.85), rgba(255,255,255,0.85)),
+url("https://images.unsplash.com/photo-1522202176988-66273c2fd55f");
+background-size:cover;
+background-position:center;
+}
+</style>
+
+</head>
+
+<body class="flex justify-center items-center h-screen">
+
+<div class="bg-white p-8 rounded-xl shadow-xl w-96">
+
+<h2 class="text-3xl font-bold text-center mb-6 text-green-700">
+NGO Connect Login
+</h2>
+
+<form id="loginForm">
+
+<input
+type="text"
+id="loginInput"
+placeholder="Email / Username / Phone"
+class="w-full border p-3 mb-4 rounded-lg"
+required
+>
+
+<div class="relative">
+<input
+type="password"
+id="password"
+placeholder="Password"
+class="w-full border p-3 mb-4 rounded-lg"
+required
+>
+
+<span onclick="togglePassword()" class="absolute right-3 top-3 cursor-pointer">
+👁
+</span>
+</div>
+
+<button type="submit" class="w-full bg-green-600 text-white p-3 rounded-lg">
+Login
+</button>
+
+</form>
+
+<div class="text-center my-4">OR</div>
+
+<button id="googleLogin" class="w-full bg-red-500 text-white p-3 rounded-lg">
+Login with Google
+</button>
+
+</div>
+
+
+<!-- ✅ SCRIPT MOVED HERE (IMPORTANT) -->
+<script type="module">
+
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, GoogleAuthProvider, signInWithPopup } 
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getFirestore, collection, query, where, getDocs } 
+from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDujiO_w5yPvfgo24hNH1gBalKOMeuVm7k",
+  authDomain: "ngo-connect-b1554.firebaseapp.com",
+  projectId: "ngo-connect-b1554"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const provider = new GoogleAuthProvider();
+
+
+// 👁 PASSWORD TOGGLE
+window.togglePassword = function(){
+  const pass = document.getElementById("password");
+  pass.type = pass.type === "password" ? "text" : "password";
+};
+
+
+// 🔐 LOGIN
+document.getElementById("loginForm").addEventListener("submit", async (e)=>{
+
+  e.preventDefault();
+
+  const loginInput = document.getElementById("loginInput").value;
+  const password = document.getElementById("password").value;
+
+  let email = loginInput;
+  let username = loginInput;
+
+  try {
+
+    if(!loginInput.includes("@")){
+
+      const usersRef = collection(db,"users");
+
+      let q;
+
+      if(/^[0-9]+$/.test(loginInput)){
+        q = query(usersRef, where("phone","==",loginInput));
+      } else {
+        q = query(usersRef, where("username","==",loginInput));
+      }
+
+      const snapshot = await getDocs(q);
+
+      if(snapshot.empty){
+        alert("User not found");
+        return;
+      }
+
+      const userData = snapshot.docs[0].data();
+
+      email = userData.email;
+      username = userData.username || userData.name || email;
+    }
+
+    await signInWithEmailAndPassword(auth, email, password);
+
+    localStorage.setItem("username", username);
+
+    alert("Login Successful");
+
+    window.location.href = "dashboard.html";
+
+  } catch (error) {
+    alert(error.message);
+  }
+
+});
+
+
+// 🔴 GOOGLE LOGIN
+document.getElementById("googleLogin").addEventListener("click", async ()=>{
+
+  try {
+
+    const result = await signInWithPopup(auth, provider);
+
+    const user = result.user;
+
+    localStorage.setItem("username", user.displayName || user.email);
+
+    alert("Google Login Successful");
+
+    window.location.href = "dashboard.html";
+
+  } catch (error) {
+    alert(error.message);
+  }
+
+});
+
+</script>
+
+</body>
+</html>
